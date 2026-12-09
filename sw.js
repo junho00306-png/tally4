@@ -1,6 +1,6 @@
 // 4구 계수기 오프라인 캐시
 // 화면(HTML)은 인터넷이 되면 항상 새로 받고, 안 되면 저장해 둔 것을 씀
-const CACHE = 'tally4-v3';
+const CACHE = 'tally4-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

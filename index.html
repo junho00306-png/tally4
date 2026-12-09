@@ -53,7 +53,10 @@ button:focus-visible,.name:focus-visible{outline:3px solid var(--ink);outline-of
 }
 .tile{position:relative;container-type:size;border:0;border-radius:20px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;overflow:hidden;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.18);transition:transform .06s,filter .06s}
 .tile[hidden]{display:none}
-.tile.hit{transform:scale(.97);filter:brightness(1.12)}
+.tile{-webkit-touch-callout:none;will-change:transform}
+.tile::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .12s}
+.tile.hit{transform:scale(.97);transition:none}
+.tile.hit::after{opacity:.16;transition:none}
 .tile:nth-child(1){background:#d6452f}.tile:nth-child(2){background:#1f6fd1}
 .tile:nth-child(3){background:#1d9a6c}.tile:nth-child(4){background:#e0a10b;color:#1b1503}
 .tile:nth-child(5){background:#7b4fd6}.tile:nth-child(6){background:#4b515c}
@@ -164,7 +167,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
 const render=()=>{
   grid.dataset.k=s.k;grid.style.setProperty('--k',s.k);
   tiles.forEach((t,i)=>t.hidden=i>=s.k);
-  s.c.forEach((v,i)=>{const el=$('n'+i);el.textContent=v;el.style.setProperty('--d',String(v).length)});
+  s.c.forEach((v,i)=>{const el=$('n'+i),d=String(v).length;el.textContent=v;el._d=d;el.style.setProperty('--d',d)});
   const sm=String(sum());
   total.textContent=sm;total.className=sm.length>5?'s':sm.length>3?'m':'';
   const L=!!s.l;
@@ -188,10 +191,19 @@ const tts=window.speechSynthesis;
 let koVoice=null;
 const pickVoice=()=>{if(!tts)return;const vs=tts.getVoices();koVoice=vs.find(v=>/^ko/i.test(v.lang)&&v.localService)||vs.find(v=>/^ko/i.test(v.lang))||null};
 if(tts){pickVoice();tts.addEventListener?.('voiceschanged',pickVoice)}
+// 휴대폰은 첫 '손 뗌'이 있어야 소리를 허락함 → 그 전에 누른 것은 손을 뗄 때 읽음
+let ttsOK=false,pendingSay='';
+const unlockTts=()=>{
+  if(ttsOK||!tts)return;ttsOK=true;
+  if(pendingSay){say(pendingSay);pendingSay=''}
+  else try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;tts.speak(u)}catch(e){}
+};
+['click','touchend','keydown'].forEach(t=>document.addEventListener(t,unlockTts,{capture:true,passive:true}));
 const say=text=>{
   if(!tts||!s.t||!text)return;
+  if(!ttsOK){pendingSay=text;return}
   try{
-    tts.cancel(); // 빠르게 누르면 앞 소리를 끊고 새로 읽음
+    if(tts.speaking||tts.pending)tts.cancel(); // 빠르게 누르면 앞 소리를 끊고 새로 읽음
     const u=new SpeechSynthesisUtterance(text);
     u.lang='ko-KR';if(koVoice)u.voice=koVoice;u.rate=1.25;u.volume=1;
     tts.speak(u);
@@ -202,7 +214,9 @@ const sayTap=(i,d)=>{
   let t=s.n[i];
   if(d<0)t+=' 빼기';
   if(s.t===2)t+=' '+s.c[i];
-  say(t);
+  if(!ttsOK){say(t);return}
+  // 화면이 먼저 바뀐 다음에 소리 처리 (소리 준비 때문에 화면이 늦게 바뀌지 않게)
+  requestAnimationFrame(()=>setTimeout(()=>say(t),0));
 };
 
 // ── 진동: 웹에서는 세기를 못 바꾸므로 길이·횟수로 세게 느껴지게 함 ──
@@ -225,19 +239,44 @@ const buzz=(ms,native)=>{
   for(let j=0;j<n;j++)setTimeout(iosTick,(native?gap:0)+j*gap);
 };
 
+// 한 칸만 다시 그림 (누를 때마다 화면 전체를 다시 그리지 않음)
+const nums=s.c.map((_,i)=>$('n'+i));
+const showCount=i=>{
+  const el=nums[i],v=s.c[i],d=String(v).length;
+  el.textContent=v;if(el._d!==d){el._d=d;el.style.setProperty('--d',d)}
+  const sm=String(sum());total.textContent=sm;
+  const cls=sm.length>5?'s':sm.length>3?'m':'';if(total.className!==cls)total.className=cls;
+  undo.disabled=false;
+};
+const hitT=[];
 const bump=(i,d,native)=>{
   if(s.l||i>=s.k||s.c[i]+d<0)return;
   hist.push(s.c.slice());if(hist.length>200)hist.shift();
-  s.c[i]+=d;save();render();
-  sayTap(i,d);
+  s.c[i]+=d;
+  const t=tiles[i];t.classList.add('hit');clearTimeout(hitT[i]);hitT[i]=setTimeout(()=>t.classList.remove('hit'),90);
+  showCount(i);
   buzz(d>0?25:[15,40,15],native);
-  const t=tiles[i];t.classList.add('hit');setTimeout(()=>t.classList.remove('hit'),90);
+  sayTap(i,d);
+  save();
 };
 const doUndo=()=>{if(!hist.length||s.l)return;s.c=hist.pop();save();render();say('되돌리기');buzz(15)};
 
+// 손가락이 닿는 순간(손을 떼기 전) 바로 셈. 여러 손가락으로 동시에 눌러도 각각 셈.
+// 아이폰 진동은 손을 뗄 때 스위치가 울려 주므로 그때의 change는 다시 세지 않음.
+const pressed=new Map(); // 스위치 → 눌러서 이미 센 시각들 (빠른 연타 대비 목록)
+grid.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;
+  const lab=e.target.closest('.tap,.minus');if(!lab)return;
+  const w=lab.querySelector('.sw');if(!w||w.disabled)return;
+  const q=pressed.get(w)||[];q.push(performance.now());pressed.set(w,q);
+  bump(+w.dataset.i,+w.dataset.d,!navigator.vibrate);
+});
 grid.addEventListener('change',e=>{
   const w=e.target;if(!w.classList.contains('sw'))return;
-  bump(+w.dataset.i,+w.dataset.d,true);
+  const q=pressed.get(w)||[],now=performance.now();
+  while(q.length&&now-q[0]>3000)q.shift(); // 손 떼지 않고 끝난 오래된 기록은 버림
+  if(q.length){q.shift();return} // 이미 누를 때 셈
+  bump(+w.dataset.i,+w.dataset.d,true); // 키보드(스페이스) 등
 });
 grid.addEventListener('click',e=>{if(s.l&&e.target.closest('.tile'))toast('잠겨 있어요 · 위의 🔒 버튼으로 풀기')});
 grid.addEventListener('keydown',e=>{if(e.target.classList.contains('name')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
