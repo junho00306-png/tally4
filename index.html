@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>4구 계수기</title>
-<meta name="description" content="탭할 때마다 +1, 네 칸을 따로 세는 현장용 계수기. 진동·되돌리기·결과 복사·잠금 지원.">
+<meta name="description" content="탭할 때마다 +1, 1~6칸을 따로 세는 현장용 계수기. 칸 이름 소리·진동·되돌리기·결과 복사·잠금 지원.">
 <meta property="og:title" content="4구 계수기">
-<meta property="og:description" content="탭할 때마다 +1, 네 칸을 따로 세는 현장용 계수기">
+<meta property="og:description" content="탭할 때마다 +1, 1~6칸을 따로 세고 칸 이름을 소리로 알려 주는 현장용 계수기">
 <meta property="og:image" content="https://junho00306-png.github.io/tally4/icon-512.png">
 <meta name="theme-color" content="#111214">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,8 +19,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
 <style>
-/* 현장용 도구: 화면을 꽉 채운 2×2 색 타일, 큰 숫자 */
-:root{color-scheme:light dark;--bg:light-dark(#eceae4,#111214);--ink:light-dark(#16171a,#f2f1ec);--bar:light-dark(#ffffff,#1c1d21);--line:light-dark(#d6d3cb,#2c2e33)}
+/* 현장용 도구: 화면을 꽉 채운 색 타일(1~6칸), 큰 숫자 */
+:root{color-scheme:light dark;--bg:light-dark(#eceae4,#111214);--ink:light-dark(#16171a,#f2f1ec);--bar:light-dark(#ffffff,#1c1d21);--line:light-dark(#d6d3cb,#2c2e33);--soft:light-dark(#f2f0ea,#25272c)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none}
@@ -33,24 +33,36 @@ button:focus-visible,.name:focus-visible{outline:3px solid var(--ink);outline-of
 .tot{flex:1;display:flex;flex-direction:column;line-height:1}
 .tot small{font-size:12px;opacity:.7;margin-bottom:3px}
 .tot b{font:800 clamp(20px,6.5vw,28px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tot b.m{font-size:20px}.tot b.s{font-size:15px}
-.tb{flex:none;min-width:42px;height:44px;padding:0 8px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:700;white-space:nowrap}
+.tot b.m{font-size:22px}.tot b.s{font-size:17px}
+.tb{flex:none;min-width:44px;height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:700;white-space:nowrap}
 .tb.ic{padding:0;font-size:20px}
-#vib[aria-pressed=false]{opacity:.45}
 .tb:disabled{opacity:.3;cursor:default}
 #lock[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#snd[aria-pressed=false]{opacity:.45}
 
-/* 타일 */
-.grid{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;padding:8px;transition:opacity .15s}
+/* 타일: 칸 수(data-k)에 따라 배치 */
+.grid{flex:1;display:grid;gap:8px;padding:8px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));transition:opacity .15s}
+.grid[data-k="1"]{grid-template-columns:1fr;grid-template-rows:1fr}
+.grid[data-k="2"]{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}
+.grid[data-k="3"]{grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(0,1fr))}
+.grid[data-k="5"],.grid[data-k="6"]{grid-template-rows:repeat(3,minmax(0,1fr))}
+.grid[data-k="5"] .tile:nth-child(5){grid-column:1/-1}
+@media (orientation:landscape) and (max-height:500px){
+  .grid,.grid[data-k]{grid-template-columns:repeat(var(--k),minmax(0,1fr));grid-template-rows:1fr}
+  .grid[data-k="5"] .tile:nth-child(5){grid-column:auto}
+}
 .tile{position:relative;container-type:size;border:0;border-radius:20px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;overflow:hidden;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.18);transition:transform .06s,filter .06s}
+.tile[hidden]{display:none}
 .tile.hit{transform:scale(.97);filter:brightness(1.12)}
 .tile:nth-child(1){background:#d6452f}.tile:nth-child(2){background:#1f6fd1}
 .tile:nth-child(3){background:#1d9a6c}.tile:nth-child(4){background:#e0a10b;color:#1b1503}
+.tile:nth-child(5){background:#7b4fd6}.tile:nth-child(6){background:#4b515c}
 .name{position:absolute;z-index:2;top:10px;left:12px;right:60px;font-size:15px;font-weight:700;padding:6px 8px;margin:-6px -8px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;outline:0;user-select:text;-webkit-user-select:text}
 .name:focus{background:rgba(0,0,0,.25);text-overflow:clip}
-/* 숫자: 자릿수(--d)가 늘면 칸 너비에 맞춰 글자를 줄임 */
-.num{font:800 clamp(56px,17vw,128px)/1 Archivo,sans-serif;font-size:min(clamp(56px,17vw,128px),calc(88cqw / var(--d,1) / .62),55cqh);font-variant-numeric:tabular-nums;letter-spacing:-.02em;pointer-events:none;white-space:nowrap}
+/* 숫자: 칸 크기와 자릿수(--d)에 맞춰 글자 크기를 정함 */
+.num{font:800 clamp(56px,17vw,128px)/1 Archivo,sans-serif;font-size:max(28px,min(calc(88cqw / var(--d,1) / .62),48cqh,240px));font-variant-numeric:tabular-nums;letter-spacing:-.02em;pointer-events:none;white-space:nowrap}
 .hint{font-size:13px;opacity:.8;margin-top:6px;pointer-events:none}
+@container (max-height:150px){.hint{display:none}}
 .tap{position:absolute;inset:0;z-index:1;border-radius:inherit;cursor:pointer}
 .sw{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}
 .tap:has(.sw:focus-visible){outline:3px solid #fff;outline-offset:-6px}
@@ -58,15 +70,24 @@ button:focus-visible,.name:focus-visible{outline:3px solid var(--ink);outline-of
 .minus:active{background:rgba(0,0,0,.38)}
 body.locked .grid{opacity:.55}
 body.locked .tap,body.locked .minus{cursor:not-allowed}
-@media (orientation:landscape) and (max-height:500px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr}}
 
-/* 확인 창 · 알림 */
-.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:24px;z-index:9}
+/* 창 공통 */
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
 .dlg.on{display:flex}
-.box{background:var(--bar);color:var(--ink);border-radius:18px;padding:22px;width:min(340px,100%);text-align:center}
+.box{background:var(--bar);color:var(--ink);border-radius:18px;padding:20px;width:min(380px,100%);max-height:100%;overflow:auto;text-align:center}
 .box p{margin:0 0 18px;font-size:17px;font-weight:700}
 .row{display:flex;gap:10px}.row button{flex:1;height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:700}
 .row .go{background:#d6452f;border-color:#d6452f;color:#fff}
+/* 설정 창 */
+.set{text-align:left}
+.set h2{margin:0 0 14px;font-size:18px}
+.set h3{margin:16px 0 8px;font-size:14px;opacity:.75;font-weight:700}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-weight:700;font-size:15px;padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.set .note{font-size:13px;opacity:.7;margin:6px 0 0}
+.set .row{margin-top:20px}
+.set .close{margin-top:10px;width:100%;height:48px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -74,70 +95,122 @@ body.locked .tap,body.locked .minus{cursor:not-allowed}
 <body>
 <header class="top">
   <div class="tot"><small>합계</small><b id="total">0</b></div>
-  <button class="tb" id="vib" aria-pressed="true" title="진동 세기 바꾸기">진동 강</button>
+  <button class="tb ic" id="snd" aria-pressed="true" aria-label="소리" title="칸 이름 소리 켜기/끄기">🔊</button>
   <button class="tb ic" id="undo" aria-label="되돌리기" title="되돌리기" disabled>↶</button>
-  <button class="tb" id="copy" title="결과를 복사해서 문자·카톡에 붙여 넣기">복사</button>
   <button class="tb ic" id="lock" aria-pressed="false" aria-label="잠금" title="잘못 눌림 방지 잠금">🔓</button>
-  <button class="tb" id="resetAll">초기화</button>
+  <button class="tb" id="setBtn">⚙ 설정</button>
 </header>
 
 <main class="grid" id="grid"></main>
 
-<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgMsg"><div class="box"><p id="dlgMsg">네 칸을 모두 0으로 만들까요?</p><div class="row"><button id="no">취소</button><button class="go" id="yes">초기화</button></div></div></div>
+<div class="dlg" id="setDlg" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="box set">
+  <h2 id="setTitle">설정</h2>
+  <h3>칸 수</h3>
+  <div class="seg" id="kSeg"></div>
+  <h3>누를 때 소리</h3>
+  <div class="seg" id="tSeg"></div>
+  <p class="note">휴대폰 소리를 켜 두면 누를 때마다 칸 이름을 읽어 줘요. 칸 이름은 각 칸 왼쪽 위 글자를 눌러 바꿔요.</p>
+  <h3>진동</h3>
+  <div class="seg" id="vSeg"></div>
+  <div class="row"><button id="copy">결과 복사</button><button class="go" id="resetAll">전체 초기화</button></div>
+  <button class="close" id="setClose">닫기</button>
+</div></div>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgMsg"><div class="box"><p id="dlgMsg">모든 칸을 0으로 만들까요?</p><div class="row"><button id="no">취소</button><button class="go" id="yes">초기화</button></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 {
 const KEY='tally4-v1';
-const DEF_NAMES=['계수기 A','계수기 B','계수기 C','계수기 D'];
-const VIB_LABELS=['약','중','강','최강'];
-const fresh=()=>({c:[0,0,0,0],n:DEF_NAMES.slice(),v:true,p:3,l:false});
+const MAX=6;
+const DEF_NAMES=['계수기 A','계수기 B','계수기 C','계수기 D','계수기 E','계수기 F'];
+const VIB=['끔','약','중','강','최강'];          // 진동 0~4
+const SND=['끔','이름','이름+숫자'];            // 소리 0~2
+const fit=(a,f)=>Array.from({length:MAX},(_,i)=>a&&a[i]!=null?f(a[i],i):f(null,i));
+const fresh=()=>({c:Array(MAX).fill(0),n:DEF_NAMES.slice(),k:4,v:true,p:3,t:1,l:false});
 let s=fresh();
 try{
   const r=JSON.parse(localStorage.getItem(KEY));
-  if(r&&Array.isArray(r.c)&&r.c.length===4){
-    s={...s,...r,c:r.c.map(x=>Math.max(0,+x|0)),n:Array.isArray(r.n)&&r.n.length===4?r.n.map(String):DEF_NAMES.slice()};
+  if(r&&Array.isArray(r.c)){
+    s={...s,...r};
+    s.c=fit(r.c,x=>Math.max(0,+x|0));
+    s.n=fit(Array.isArray(r.n)?r.n:null,(x,i)=>x==null?DEF_NAMES[i]:String(x));
+    if(!(s.k>=1&&s.k<=MAX))s.k=4;
     if(!(s.p>=1&&s.p<=4))s.p=3;
+    if(!(s.t>=0&&s.t<=2))s.t=1;
   }
 }catch(e){}
 const hist=[];
 const $=id=>document.getElementById(id);
-const grid=$('grid'),total=$('total'),undo=$('undo'),vib=$('vib'),lock=$('lock'),resetAll=$('resetAll'),dlg=$('dlg');
+const grid=$('grid'),total=$('total'),undo=$('undo'),lock=$('lock'),snd=$('snd'),setBtn=$('setBtn'),setDlg=$('setDlg'),dlg=$('dlg');
 const esc=t=>String(t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const vis=()=>s.c.slice(0,s.k);
+const sum=()=>vis().reduce((a,b)=>a+b,0);
 
 // 아이폰: 손가락이 직접 '스위치'를 누르게 해야 시스템 햅틱이 울림 → 칸 전체를 스위치 라벨로 만듦
 grid.innerHTML=s.c.map((_,i)=>`<div class="tile" data-i="${i}">
-<label class="tap"><input type="checkbox" switch class="sw" data-i="${i}" data-d="1" aria-label="${i+1}번 계수기 더하기"></label>
+<label class="tap"><input type="checkbox" switch class="sw" data-i="${i}" data-d="1" aria-label="${i+1}번 칸 더하기"></label>
 <div class="name" contenteditable="true" spellcheck="false" data-i="${i}">${esc(s.n[i])}</div>
-<label class="minus">−<input type="checkbox" switch class="sw" data-i="${i}" data-d="-1" aria-label="${i+1}번 계수기 빼기"></label>
+<label class="minus">−<input type="checkbox" switch class="sw" data-i="${i}" data-d="-1" aria-label="${i+1}번 칸 빼기"></label>
 <div class="num" id="n${i}">0</div><div class="hint">탭하면 +1</div></div>`).join('');
-const sws=[...grid.querySelectorAll('.sw')],names=[...grid.querySelectorAll('.name')],hints=[...grid.querySelectorAll('.hint')];
+const tiles=[...grid.children],sws=[...grid.querySelectorAll('.sw')],names=[...grid.querySelectorAll('.name')],hints=[...grid.querySelectorAll('.hint')];
+
+// 설정 창 버튼들
+const segs={kSeg:[1,2,3,4,5,6].map(x=>[x,x+'칸']),tSeg:SND.map((x,i)=>[i,x]),vSeg:VIB.map((x,i)=>[i,x])};
+Object.entries(segs).forEach(([id,opts])=>{$(id).innerHTML=opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="false">${l}</button>`).join('')});
+const vibLevel=()=>s.v?s.p:0;
 
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
 const render=()=>{
+  grid.dataset.k=s.k;grid.style.setProperty('--k',s.k);
+  tiles.forEach((t,i)=>t.hidden=i>=s.k);
   s.c.forEach((v,i)=>{const el=$('n'+i);el.textContent=v;el.style.setProperty('--d',String(v).length)});
-  const sum=String(s.c.reduce((a,b)=>a+b,0));
-  total.textContent=sum;total.className=sum.length>5?'s':sum.length>3?'m':'';
+  const sm=String(sum());
+  total.textContent=sm;total.className=sm.length>5?'s':sm.length>3?'m':'';
   const L=!!s.l;
   document.body.classList.toggle('locked',L);
   sws.forEach(x=>x.disabled=L);
   names.forEach(x=>x.contentEditable=L?'false':'true');
   hints.forEach(x=>x.textContent=L?'잠김':'탭하면 +1');
   undo.disabled=!hist.length||L;
-  resetAll.disabled=L;
+  setBtn.disabled=L;
   lock.setAttribute('aria-pressed',L);lock.textContent=L?'🔒':'🔓';lock.setAttribute('aria-label',L?'잠금 풀기':'잠금');
-  vib.setAttribute('aria-pressed',s.v);vib.textContent='진동 '+(s.v?VIB_LABELS[s.p-1]:'끔');
+  snd.setAttribute('aria-pressed',s.t>0);snd.textContent=s.t>0?'🔊':'🔇';snd.setAttribute('aria-label',s.t>0?'소리 끄기':'소리 켜기');
+  const mark=(id,cur)=>[...$(id).children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===cur));
+  mark('kSeg',s.k);mark('tSeg',s.t);mark('vSeg',vibLevel());
 };
 
 let toastT;
 const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1600)};
 
+// ── 소리: 누른 칸의 이름을 읽어 줌 (휴대폰 내장 음성) ──
+const tts=window.speechSynthesis;
+let koVoice=null;
+const pickVoice=()=>{if(!tts)return;const vs=tts.getVoices();koVoice=vs.find(v=>/^ko/i.test(v.lang)&&v.localService)||vs.find(v=>/^ko/i.test(v.lang))||null};
+if(tts){pickVoice();tts.addEventListener?.('voiceschanged',pickVoice)}
+const say=text=>{
+  if(!tts||!s.t||!text)return;
+  try{
+    tts.cancel(); // 빠르게 누르면 앞 소리를 끊고 새로 읽음
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='ko-KR';if(koVoice)u.voice=koVoice;u.rate=1.25;u.volume=1;
+    tts.speak(u);
+  }catch(e){}
+};
+const sayTap=(i,d)=>{
+  if(!s.t)return;
+  let t=s.n[i];
+  if(d<0)t+=' 빼기';
+  if(s.t===2)t+=' '+s.c[i];
+  say(t);
+};
+
+// ── 진동: 웹에서는 세기를 못 바꾸므로 길이·횟수로 세게 느껴지게 함 ──
 const iosTick=()=>{ // 버튼용 보조 햅틱 (iOS 18+)
   try{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.display='none';
   const x=document.createElement('input');x.type='checkbox';x.setAttribute('switch','');l.appendChild(x);
   document.head.appendChild(l);l.click();l.remove()}catch(e){}
 };
-// 진동: 웹에서는 세기를 못 바꾸므로 길이·횟수로 세게 느껴지게 함
 const buzz=(ms,native)=>{
   if(!s.v)return;
   const p=s.p||3;
@@ -151,14 +224,16 @@ const buzz=(ms,native)=>{
   const n=[1,2,3,5][p-1]-(native?1:0),gap=p===4?40:55;
   for(let j=0;j<n;j++)setTimeout(iosTick,(native?gap:0)+j*gap);
 };
+
 const bump=(i,d,native)=>{
-  if(s.l||s.c[i]+d<0)return;
+  if(s.l||i>=s.k||s.c[i]+d<0)return;
   hist.push(s.c.slice());if(hist.length>200)hist.shift();
   s.c[i]+=d;save();render();
+  sayTap(i,d);
   buzz(d>0?25:[15,40,15],native);
-  const t=grid.children[i];t.classList.add('hit');setTimeout(()=>t.classList.remove('hit'),90);
+  const t=tiles[i];t.classList.add('hit');setTimeout(()=>t.classList.remove('hit'),90);
 };
-const doUndo=()=>{if(!hist.length||s.l)return;s.c=hist.pop();save();render();buzz(15)};
+const doUndo=()=>{if(!hist.length||s.l)return;s.c=hist.pop();save();render();say('되돌리기');buzz(15)};
 
 grid.addEventListener('change',e=>{
   const w=e.target;if(!w.classList.contains('sw'))return;
@@ -169,15 +244,26 @@ grid.addEventListener('keydown',e=>{if(e.target.classList.contains('name')&&e.ke
 grid.addEventListener('focusout',e=>{const n=e.target;if(!n.classList.contains('name'))return;const i=+n.dataset.i;const v=n.textContent.trim().slice(0,20)||DEF_NAMES[i];n.textContent=v;s.n[i]=v;save()});
 
 undo.addEventListener('click',doUndo);
-// 진동 버튼: 약 → 중 → 강 → 최강 → 끔 → 약 … 순환
-vib.addEventListener('click',()=>{
-  if(!s.v){s.v=true;s.p=1}else if(s.p<4)s.p++;else s.v=false;
-  save();render();buzz(30);
-});
 lock.addEventListener('click',()=>{
   s.l=!s.l;save();render();buzz(s.l?[30,50,30]:30);
   toast(s.l?'잠갔어요 · 탭해도 세지 않아요':'잠금을 풀었어요');
 });
+snd.addEventListener('click',()=>{
+  s.t=s.t?0:1;save();render();
+  if(s.t)say('소리 켜짐');else{tts&&tts.cancel();toast('소리를 껐어요')}
+});
+
+// ── 설정 창 ──
+const openSet=()=>{setDlg.classList.add('on');$('setClose').focus()};
+const closeSet=()=>{setDlg.classList.remove('on');setBtn.focus()};
+setBtn.addEventListener('click',openSet);
+$('setClose').addEventListener('click',closeSet);
+setDlg.addEventListener('click',e=>{if(e.target===setDlg)closeSet()});
+$('kSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.k=+b.dataset.v;save();render();buzz(20)});
+$('tSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s.t=+b.dataset.v;save();render();
+  if(s.t===1)say(s.n[0]);else if(s.t===2)say(s.n[0]+' '+s.c[0]);else tts&&tts.cancel()});
+$('vSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;
+  if(v===0)s.v=false;else{s.v=true;s.p=v}save();render();buzz(30)});
 
 // 결과 복사 (문자·카톡에 붙여 넣기용)
 const pad=x=>String(x).padStart(2,'0');
@@ -188,29 +274,30 @@ const copyText=async t=>{
 $('copy').addEventListener('click',async()=>{
   const d=new Date();
   const when=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const txt=[`[4구 계수기] ${when}`,...s.c.map((v,i)=>`${s.n[i]}: ${v}`),`합계: ${s.c.reduce((a,b)=>a+b,0)}`].join('\n');
+  const txt=[`[계수기] ${when}`,...vis().map((v,i)=>`${s.n[i]}: ${v}`),`합계: ${sum()}`].join('\n');
   toast(await copyText(txt)?'결과를 복사했어요':'복사하지 못했어요');
   buzz(20);
 });
 
 // 초기화 확인 창: 바깥을 누르거나 Esc로 닫기
-const openDlg=()=>{dlg.classList.add('on');$('no').focus()};
-const closeDlg=()=>{dlg.classList.remove('on');resetAll.focus()};
-resetAll.addEventListener('click',openDlg);
+const openDlg=()=>{setDlg.classList.remove('on');dlg.classList.add('on');$('no').focus()};
+const closeDlg=()=>{dlg.classList.remove('on');setBtn.focus()};
+$('resetAll').addEventListener('click',openDlg);
 $('no').addEventListener('click',closeDlg);
 dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg()});
 $('yes').addEventListener('click',()=>{
   if(s.c.some(v=>v)){hist.push(s.c.slice());if(hist.length>200)hist.shift()}
-  s.c=[0,0,0,0];save();render();closeDlg();buzz([40,60,40]);
+  s.c=Array(MAX).fill(0);save();render();closeDlg();say('초기화');buzz([40,60,40]);
 });
 
-// PC 키보드: 1~4 더하기, Shift+1~4 빼기, Ctrl+Z 되돌리기, Esc 창 닫기
+// PC 키보드: 1~6 더하기, Shift+1~6 빼기, Ctrl+Z 되돌리기, Esc 창 닫기
 document.addEventListener('keydown',e=>{
   if(dlg.classList.contains('on')){if(e.key==='Escape')closeDlg();return}
+  if(setDlg.classList.contains('on')){if(e.key==='Escape')closeSet();return}
   if(e.target.isContentEditable||e.target.tagName==='TEXTAREA')return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return}
   if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
-  const m=/^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+  const m=/^(?:Digit|Numpad)([1-6])$/.exec(e.code);
   if(m){e.preventDefault();if(s.l){toast('잠겨 있어요');return}bump(+m[1]-1,e.shiftKey?-1:1,false)}
 });
 
