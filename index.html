@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>4구 계수기</title>
+<meta name="description" content="탭할 때마다 +1, 네 칸을 따로 세는 현장용 계수기. 진동·되돌리기·결과 복사·잠금 지원.">
+<meta property="og:title" content="4구 계수기">
+<meta property="og:description" content="탭할 때마다 +1, 네 칸을 따로 세는 현장용 계수기">
+<meta property="og:image" content="https://junho00306-png.github.io/tally4/icon-512.png">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="4구 계수기">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* 현장용 도구: 화면을 꽉 채운 2×2 색 타일, 큰 숫자 */
+:root{color-scheme:light dark;--bg:light-dark(#eceae4,#111214);--ink:light-dark(#16171a,#f2f1ec);--bar:light-dark(#ffffff,#1c1d21);--line:light-dark(#d6d3cb,#2c2e33)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.name:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 상단바 */
+.top{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--bar);border-bottom:1px solid var(--line)}
+.tot{flex:1;display:flex;flex-direction:column;line-height:1}
+.tot small{font-size:12px;opacity:.7;margin-bottom:3px}
+.tot b{font:800 clamp(20px,6.5vw,28px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tot b.m{font-size:20px}.tot b.s{font-size:15px}
+.tb{flex:none;min-width:42px;height:44px;padding:0 8px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:700;white-space:nowrap}
+.tb.ic{padding:0;font-size:20px}
+#vib[aria-pressed=false]{opacity:.45}
+.tb:disabled{opacity:.3;cursor:default}
+#lock[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* 타일 */
+.grid{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;padding:8px;transition:opacity .15s}
+.tile{position:relative;container-type:size;border:0;border-radius:20px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;overflow:hidden;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.18);transition:transform .06s,filter .06s}
+.tile.hit{transform:scale(.97);filter:brightness(1.12)}
+.tile:nth-child(1){background:#d6452f}.tile:nth-child(2){background:#1f6fd1}
+.tile:nth-child(3){background:#1d9a6c}.tile:nth-child(4){background:#e0a10b;color:#1b1503}
+.name{position:absolute;z-index:2;top:10px;left:12px;right:60px;font-size:15px;font-weight:700;padding:6px 8px;margin:-6px -8px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;outline:0;user-select:text;-webkit-user-select:text}
+.name:focus{background:rgba(0,0,0,.25);text-overflow:clip}
+/* 숫자: 자릿수(--d)가 늘면 칸 너비에 맞춰 글자를 줄임 */
+.num{font:800 clamp(56px,17vw,128px)/1 Archivo,sans-serif;font-size:min(clamp(56px,17vw,128px),calc(88cqw / var(--d,1) / .62),55cqh);font-variant-numeric:tabular-nums;letter-spacing:-.02em;pointer-events:none;white-space:nowrap}
+.hint{font-size:13px;opacity:.8;margin-top:6px;pointer-events:none}
+.tap{position:absolute;inset:0;z-index:1;border-radius:inherit;cursor:pointer}
+.sw{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}
+.tap:has(.sw:focus-visible){outline:3px solid #fff;outline-offset:-6px}
+.minus{position:absolute;z-index:2;top:6px;right:6px;width:48px;height:48px;border-radius:14px;border:0;background:rgba(0,0,0,.22);color:inherit;font:800 26px/1 Archivo,sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+.minus:active{background:rgba(0,0,0,.38)}
+body.locked .grid{opacity:.55}
+body.locked .tap,body.locked .minus{cursor:not-allowed}
+@media (orientation:landscape) and (max-height:500px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr}}
+
+/* 확인 창 · 알림 */
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:24px;z-index:9}
+.dlg.on{display:flex}
+.box{background:var(--bar);color:var(--ink);border-radius:18px;padding:22px;width:min(340px,100%);text-align:center}
+.box p{margin:0 0 18px;font-size:17px;font-weight:700}
+.row{display:flex;gap:10px}.row button{flex:1;height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:700}
+.row .go{background:#d6452f;border-color:#d6452f;color:#fff}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="tot"><small>합계</small><b id="total">0</b></div>
+  <button class="tb" id="vib" aria-pressed="true" title="진동 세기 바꾸기">진동 강</button>
+  <button class="tb ic" id="undo" aria-label="되돌리기" title="되돌리기" disabled>↶</button>
+  <button class="tb" id="copy" title="결과를 복사해서 문자·카톡에 붙여 넣기">복사</button>
+  <button class="tb ic" id="lock" aria-pressed="false" aria-label="잠금" title="잘못 눌림 방지 잠금">🔓</button>
+  <button class="tb" id="resetAll">초기화</button>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgMsg"><div class="box"><p id="dlgMsg">네 칸을 모두 0으로 만들까요?</p><div class="row"><button id="no">취소</button><button class="go" id="yes">초기화</button></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const KEY='tally4-v1';
+const DEF_NAMES=['계수기 A','계수기 B','계수기 C','계수기 D'];
+const VIB_LABELS=['약','중','강','최강'];
+const fresh=()=>({c:[0,0,0,0],n:DEF_NAMES.slice(),v:true,p:3,l:false});
+let s=fresh();
+try{
+  const r=JSON.parse(localStorage.getItem(KEY));
+  if(r&&Array.isArray(r.c)&&r.c.length===4){
+    s={...s,...r,c:r.c.map(x=>Math.max(0,+x|0)),n:Array.isArray(r.n)&&r.n.length===4?r.n.map(String):DEF_NAMES.slice()};
+    if(!(s.p>=1&&s.p<=4))s.p=3;
+  }
+}catch(e){}
+const hist=[];
+const $=id=>document.getElementById(id);
+const grid=$('grid'),total=$('total'),undo=$('undo'),vib=$('vib'),lock=$('lock'),resetAll=$('resetAll'),dlg=$('dlg');
+const esc=t=>String(t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+// 아이폰: 손가락이 직접 '스위치'를 누르게 해야 시스템 햅틱이 울림 → 칸 전체를 스위치 라벨로 만듦
+grid.innerHTML=s.c.map((_,i)=>`<div class="tile" data-i="${i}">
+<label class="tap"><input type="checkbox" switch class="sw" data-i="${i}" data-d="1" aria-label="${i+1}번 계수기 더하기"></label>
+<div class="name" contenteditable="true" spellcheck="false" data-i="${i}">${esc(s.n[i])}</div>
+<label class="minus">−<input type="checkbox" switch class="sw" data-i="${i}" data-d="-1" aria-label="${i+1}번 계수기 빼기"></label>
+<div class="num" id="n${i}">0</div><div class="hint">탭하면 +1</div></div>`).join('');
+const sws=[...grid.querySelectorAll('.sw')],names=[...grid.querySelectorAll('.name')],hints=[...grid.querySelectorAll('.hint')];
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const render=()=>{
+  s.c.forEach((v,i)=>{const el=$('n'+i);el.textContent=v;el.style.setProperty('--d',String(v).length)});
+  const sum=String(s.c.reduce((a,b)=>a+b,0));
+  total.textContent=sum;total.className=sum.length>5?'s':sum.length>3?'m':'';
+  const L=!!s.l;
+  document.body.classList.toggle('locked',L);
+  sws.forEach(x=>x.disabled=L);
+  names.forEach(x=>x.contentEditable=L?'false':'true');
+  hints.forEach(x=>x.textContent=L?'잠김':'탭하면 +1');
+  undo.disabled=!hist.length||L;
+  resetAll.disabled=L;
+  lock.setAttribute('aria-pressed',L);lock.textContent=L?'🔒':'🔓';lock.setAttribute('aria-label',L?'잠금 풀기':'잠금');
+  vib.setAttribute('aria-pressed',s.v);vib.textContent='진동 '+(s.v?VIB_LABELS[s.p-1]:'끔');
+};
+
+let toastT;
+const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1600)};
+
+const iosTick=()=>{ // 버튼용 보조 햅틱 (iOS 18+)
+  try{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.display='none';
+  const x=document.createElement('input');x.type='checkbox';x.setAttribute('switch','');l.appendChild(x);
+  document.head.appendChild(l);l.click();l.remove()}catch(e){}
+};
+// 진동: 웹에서는 세기를 못 바꾸므로 길이·횟수로 세게 느껴지게 함
+const buzz=(ms,native)=>{
+  if(!s.v)return;
+  const p=s.p||3;
+  if(navigator.vibrate){ // 안드로이드: 진동 길이를 늘림, 최강은 두 번
+    const k=[1,2.5,5,8][p-1];
+    let pat=Array.isArray(ms)?ms.map((x,j)=>j%2?x:Math.round(x*k)):Math.round(ms*k);
+    if(p===4&&!Array.isArray(ms))pat=[pat,60,pat];
+    try{if(navigator.vibrate(pat))return}catch(e){}
+  }
+  // 아이폰: 햅틱을 여러 번 연달아 울림 (스위치를 직접 누른 경우 1번은 이미 울림)
+  const n=[1,2,3,5][p-1]-(native?1:0),gap=p===4?40:55;
+  for(let j=0;j<n;j++)setTimeout(iosTick,(native?gap:0)+j*gap);
+};
+const bump=(i,d,native)=>{
+  if(s.l||s.c[i]+d<0)return;
+  hist.push(s.c.slice());if(hist.length>200)hist.shift();
+  s.c[i]+=d;save();render();
+  buzz(d>0?25:[15,40,15],native);
+  const t=grid.children[i];t.classList.add('hit');setTimeout(()=>t.classList.remove('hit'),90);
+};
+const doUndo=()=>{if(!hist.length||s.l)return;s.c=hist.pop();save();render();buzz(15)};
+
+grid.addEventListener('change',e=>{
+  const w=e.target;if(!w.classList.contains('sw'))return;
+  bump(+w.dataset.i,+w.dataset.d,true);
+});
+grid.addEventListener('click',e=>{if(s.l&&e.target.closest('.tile'))toast('잠겨 있어요 · 위의 🔒 버튼으로 풀기')});
+grid.addEventListener('keydown',e=>{if(e.target.classList.contains('name')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+grid.addEventListener('focusout',e=>{const n=e.target;if(!n.classList.contains('name'))return;const i=+n.dataset.i;const v=n.textContent.trim().slice(0,20)||DEF_NAMES[i];n.textContent=v;s.n[i]=v;save()});
+
+undo.addEventListener('click',doUndo);
+// 진동 버튼: 약 → 중 → 강 → 최강 → 끔 → 약 … 순환
+vib.addEventListener('click',()=>{
+  if(!s.v){s.v=true;s.p=1}else if(s.p<4)s.p++;else s.v=false;
+  save();render();buzz(30);
+});
+lock.addEventListener('click',()=>{
+  s.l=!s.l;save();render();buzz(s.l?[30,50,30]:30);
+  toast(s.l?'잠갔어요 · 탭해도 세지 않아요':'잠금을 풀었어요');
+});
+
+// 결과 복사 (문자·카톡에 붙여 넣기용)
+const pad=x=>String(x).padStart(2,'0');
+const copyText=async t=>{
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
+};
+$('copy').addEventListener('click',async()=>{
+  const d=new Date();
+  const when=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const txt=[`[4구 계수기] ${when}`,...s.c.map((v,i)=>`${s.n[i]}: ${v}`),`합계: ${s.c.reduce((a,b)=>a+b,0)}`].join('\n');
+  toast(await copyText(txt)?'결과를 복사했어요':'복사하지 못했어요');
+  buzz(20);
+});
+
+// 초기화 확인 창: 바깥을 누르거나 Esc로 닫기
+const openDlg=()=>{dlg.classList.add('on');$('no').focus()};
+const closeDlg=()=>{dlg.classList.remove('on');resetAll.focus()};
+resetAll.addEventListener('click',openDlg);
+$('no').addEventListener('click',closeDlg);
+dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg()});
+$('yes').addEventListener('click',()=>{
+  if(s.c.some(v=>v)){hist.push(s.c.slice());if(hist.length>200)hist.shift()}
+  s.c=[0,0,0,0];save();render();closeDlg();buzz([40,60,40]);
+});
+
+// PC 키보드: 1~4 더하기, Shift+1~4 빼기, Ctrl+Z 되돌리기, Esc 창 닫기
+document.addEventListener('keydown',e=>{
+  if(dlg.classList.contains('on')){if(e.key==='Escape')closeDlg();return}
+  if(e.target.isContentEditable||e.target.tagName==='TEXTAREA')return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return}
+  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+  const m=/^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+  if(m){e.preventDefault();if(s.l){toast('잠겨 있어요');return}bump(+m[1]-1,e.shiftKey?-1:1,false)}
+});
+
+// 세는 동안 화면이 꺼지지 않게
+let wl=null;
+const wake=async()=>{
+  try{if('wakeLock'in navigator&&!wl&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}
+};
+document.addEventListener('visibilitychange',wake);
+document.addEventListener('pointerdown',wake,{passive:true});
+wake();
+
+// 확대·축소 막기 (아이폰 사파리는 viewport 설정을 무시하므로 직접 차단)
+const stop=e=>e.preventDefault();
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,stop,{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
+document.addEventListener('dblclick',stop,{passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+
+// 한 번 열면 인터넷 없이도 열리게
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+render();
+}
+</script>
+</body>
+</html>
